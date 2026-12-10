@@ -1,0 +1,74 @@
+name: build-windows
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-2022
+    defaults:
+      run:
+        shell: msys2 {0}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: msys2/setup-msys2@v2
+        with:
+          msystem: ucrt64
+          update: true
+          install: >-
+            git wget
+            mingw-w64-ucrt-x86_64-boost
+            mingw-w64-ucrt-x86_64-cmake
+            mingw-w64-ucrt-x86_64-cppwinrt
+            mingw-w64-ucrt-x86_64-curl-winssl
+            mingw-w64-ucrt-x86_64-gcc
+            mingw-w64-ucrt-x86_64-miniupnpc
+            mingw-w64-ucrt-x86_64-nlohmann-json
+            mingw-w64-ucrt-x86_64-onevpl
+            mingw-w64-ucrt-x86_64-openssl
+            mingw-w64-ucrt-x86_64-opus
+            mingw-w64-ucrt-x86_64-toolchain
+            mingw-w64-ucrt-x86_64-qt6-static
+            mingw-w64-ucrt-x86_64-MinHook
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: NodeJS path
+        shell: pwsh
+        run: |
+          $p = Split-Path -Parent (Get-Command node).Source
+          echo "NODEJS_PATH=$p" >> $env:GITHUB_ENV
+      - name: Build
+        env:
+          BUILD_VERSION: 2026.914.233613
+          BRANCH: master
+          COMMIT: 63d35f7
+        run: |
+          export PATH="$PATH:$(cygpath "$NODEJS_PATH")"
+          cmake -B build -G Ninja -S . \
+            -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+            -DBUILD_TESTS=OFF -DBUILD_DOCS=OFF \
+            -DSUNSHINE_ASSETS_DIR=assets \
+            -DSUNSHINE_PUBLISHER_NAME=LizardByte \
+            -DSUNSHINE_PUBLISHER_WEBSITE="https://app.lizardbyte.dev" \
+            -DSUNSHINE_PUBLISHER_ISSUE_URL="https://app.lizardbyte.dev/support"
+          ninja -C build sunshine
+          strip build/sunshine.exe
+          ldd build/sunshine.exe
+          mkdir -p out && cp build/sunshine.exe out/sunshine-semeco.exe
+          sha256sum out/sunshine-semeco.exe | tee out/sha256.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sunshine-semeco
+          path: out/
+      - name: Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete semeco -y --cleanup-tag 2>$null
+          gh release create semeco out/sunshine-semeco.exe out/sha256.txt --title "Sunshine 2026.914 + audio_exclude_process" --notes "Sunshine v2026.914.233613 (LizardByte, GPL-3.0) com a opcao audio_exclude_process: captura todo o audio menos o processo indicado (ex.: Discord.exe), via process loopback do Windows. Fonte neste repositorio."
