@@ -34,6 +34,10 @@ jobs:
             mingw-w64-ucrt-x86_64-toolchain
             mingw-w64-ucrt-x86_64-qt6-static
             mingw-w64-ucrt-x86_64-MinHook
+            mingw-w64-ucrt-x86_64-libtiff
+            mingw-w64-ucrt-x86_64-doxygen
+            mingw-w64-ucrt-x86_64-graphviz
+            mingw-w64-ucrt-x86_64-nsis
       - uses: actions/setup-node@v4
         with:
           node-version: lts/*
